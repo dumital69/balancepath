@@ -1490,4 +1490,18 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
   try{openSettings=window.openSettings}catch(_){ }
   const style=document.createElement('style');style.textContent=`#bpDateFormatModal{position:fixed;inset:0;z-index:10000}.bp-date-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.72)}.bp-date-dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);box-sizing:border-box;padding:20px;border-radius:18px;background:#111;color:#fff;border:1px solid #777;box-shadow:0 20px 60px rgba(0,0,0,.6)}.bp-date-dialog h2{color:#ffd429;margin-top:0}.bp-date-close{position:absolute;right:10px;top:8px;width:34px;height:34px;border:0;border-radius:50%;background:#292929;color:#fff;font-size:23px}.bp-date-label{display:grid;gap:8px;margin:16px 0}.bp-date-dialog select{width:100%;min-height:44px;padding:10px;border-radius:9px;background:#080808;color:#fff;border:1px solid #666}.theme-light .bp-date-dialog{background:#fff;color:#172033;border-color:#b9c9dc}.theme-light .bp-date-dialog select{background:#fff;color:#172033;border-color:#aebfd4}`;document.head.appendChild(style);
 })();
+</script><script>
+/* v38: format every visible stored ISO date, including legacy transaction/transfer/reminder rows */
+(function(){
+  function formatVisibleDates(root){
+    if(!window.bpFormatDate||!root)return;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];let n;while(n=walker.nextNode())nodes.push(n);
+    nodes.forEach(node=>{if(node.parentElement?.closest('input,select,option,script,style'))return;const v=node.nodeValue;if(/\b\d{4}-\d{2}-\d{2}\b/.test(v))node.nodeValue=v.replace(/\b\d{4}-\d{2}-\d{2}\b/g,m=>window.bpFormatDate(m))});
+  }
+  function run(){formatVisibleDates(document.body)}
+  run();
+  new MutationObserver(run).observe(document.body,{subtree:true,childList:true});
+  window.addEventListener('languagechange',run);
+})();
 </script></body></html>
