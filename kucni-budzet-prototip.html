@@ -1504,4 +1504,101 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
   new MutationObserver(run).observe(document.body,{subtree:true,childList:true});
   window.addEventListener('languagechange',run);
 })();
+</script><script>
+/* BalancePath v39: stable account context, persistent actions and transaction editing */
+(function(){
+  'use strict';
+  const ctx=window.BPContext||(window.BPContext={accountId:null,month:null,returnTo:null});
+  const byId=id=>typeof q==='function'?q(id):document.getElementById(id);
+  const today=()=>typeof localDateKey==='function'?localDateKey():new Date().toISOString().slice(0,10);
+  const msg=(key,fallback)=>typeof t==='function'?(t(key)||fallback):fallback;
+  const parseAmount=value=>{
+    let s=String(value??'').trim().replace(/\s/g,'');
+    if(!s)return NaN;
+    if(s.includes(',')&&s.includes('.')) s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+    else if(s.includes(',')) s=s.replace(',','.');
+    const n=Number(s); return Number.isFinite(n)?n:NaN;
+  };
+  const remember=(accountId,month)=>{ctx.accountId=accountId||null;ctx.month=month||ctx.month||null;ctx.returnTo='account';};
+  function actionLabels(){
+    const lang=window.currentLang||'en';
+    const all={en:['New transaction','Transfer between accounts','Correct closing balance'],sr:['Nova transakcija','Prenos između naloga','Korekcija završnog stanja'],de:['Neue Transaktion','Überweisung zwischen Konten','Endsaldo korrigieren'],ru:['Новая операция','Перевод между счетами','Корректировка конечного остатка'],es:['Nueva transacción','Transferencia entre cuentas','Corregir saldo final'],fr:['Nouvelle transaction','Virement entre comptes','Corriger le solde final']};
+    return all[lang]||all.en;
+  }
+  function installAccountActions(id){
+    const detail=byId('panelBody')?.querySelector('.account-detail'); if(!detail)return;
+    let box=detail.querySelector('.bp-account-actions');
+    if(!box){
+      const [a,b,c]=actionLabels(); box=document.createElement('div');box.className='bp-account-actions';
+      box.innerHTML=`<button class="btn secondary" type="button">＋ ${a}</button><button class="btn secondary" type="button">⇄ ${b}</button><button class="btn secondary" type="button">✎ ${c}</button>`;
+      const sum=detail.querySelector('.account-month-summary'); if(sum)sum.insertAdjacentElement('afterend',box);else detail.appendChild(box);
+      box.children[0].onclick=()=>openTransactionFromAccount(id);
+      box.children[1].onclick=()=>openTransferFromAccount(id);
+      box.children[2].onclick=()=>{if(typeof adjustBalance==='function')adjustBalance(id);};
+    }
+  }
+  const previousOpenAccount=window.openAccountMonthly;
+  function renderAccount(id,month){
+    ctx.accountId=id;ctx.month=month||ctx.month||new Date();ctx.returnTo='account';
+    if(typeof previousOpenAccount==='function')previousOpenAccount.call(window,id);
+    setTimeout(()=>installAccountActions(id),0);
+  }
+  window.openAccountMonthly=function(id){renderAccount(id,new Date(new Date().getFullYear(),new Date().getMonth(),1));};
+  try{openAccountMonthly=window.openAccountMonthly}catch(_){ }
+  window.bpChangeChartMonth=function(delta){
+    if(!ctx.accountId)return;
+    ctx.month=new Date(ctx.month.getFullYear(),ctx.month.getMonth()+delta,1);
+    renderAccount(ctx.accountId,ctx.month);
+  };
+  function openTransactionFromAccount(id){
+    remember(id,ctx.month); window.openPanel('transaction');
+    setTimeout(()=>{if(byId('txAccount')){byId('txAccount').value=id;if(typeof syncTxCurrency==='function')syncTxCurrency();}},0);
+  }
+  function openTransferFromAccount(id){
+    remember(id,ctx.month);
+    if(typeof openTransfer==='function')openTransfer();
+    setTimeout(()=>{if(byId('transferFrom')){byId('transferFrom').value=id;if(typeof updateTransferForm==='function')updateTransferForm();}},0);
+  }
+  window.openTransactionFromAccount=openTransactionFromAccount;
+  window.openTransferFromAccount=openTransferFromAccount;
+  const oldTransactionPanel=window.transactionPanel;
+  function transactionPanelWithContext(){
+    let html=typeof oldTransactionPanel==='function'?oldTransactionPanel.apply(this,arguments):'';
+    const back=ctx.returnTo==='account'&&ctx.accountId?`<button class="back bp-context-back" type="button" onclick="BPContext.backToAccount()">← ${msg('back','Back')}</button>`:'';
+    return html.replace('<div class="card">','<div class="card">'+back);
+  }
+  window.transactionPanel=transactionPanelWithContext;
+  try{transactionPanel=transactionPanelWithContext}catch(_){ }
+  window.BPContext.backToAccount=function(){
+    if(ctx.accountId){const m=ctx.month||new Date(new Date().getFullYear(),new Date().getMonth(),1);renderAccount(ctx.accountId,m);}
+    else window.openPanel('accounts');
+  };
+  function populateEdit(id){
+    const x=(profile.transactions||[]).find(v=>v.id===id);if(!x)return;
+    const set=(id,val)=>{const e=byId(id);if(e&&val!=null)e.value=val;};
+    set('txAccount',x.accountId);set('txKind',x.kind);if(typeof syncTxCurrency==='function')syncTxCurrency();
+    if(typeof renderTxCats==='function')renderTxCats();set('txCategory',x.category);if(typeof renderTxSubcats==='function')renderTxSubcats();set('txSubcategory',x.subcategory||'');
+    set('txAmount',x.amount);set('txCurrency',x.currency);set('txDate',x.date||today());set('txDescription',x.description||'');
+  }
+  window.editTransaction=function(id){
+    const x=(profile.transactions||[]).find(v=>v.id===id);if(!x)return;
+    editingTransactionId=id; const m=x.date?new Date(x.date+'T00:00:00'):new Date();
+    const aid=x.accountId; if(aid){ctx.accountId=aid;ctx.month=new Date(m.getFullYear(),m.getMonth(),1);ctx.returnTo='account';}
+    window.openPanel('transaction'); setTimeout(()=>populateEdit(id),0);
+  };
+  try{editTransaction=window.editTransaction}catch(_){ }
+  window.saveTransaction=function(){
+    if(typeof ensureExtended==='function')ensureExtended();
+    const accountId=byId('txAccount')?.value,kind=byId('txKind')?.value||'expense',amount=parseAmount(byId('txAmount')?.value),currency=byId('txCurrency')?.value,category=byId('txCategory')?.value,subcategory=byId('txSubcategory')?.value||'',date=byId('txDate')?.value||today(),description=byId('txDescription')?.value?.trim()||'';
+    if(!accountId||!(amount>0)||!category){if(typeof toast==='function')toast(msg('invalid','Please complete the required fields.'));return false;}
+    const data={kind,accountId,amount:+amount.toFixed(2),currency,category,subcategory,date,description};
+    if(editingTransactionId){const existing=(profile.transactions||[]).find(x=>x.id===editingTransactionId);if(!existing)return false;Object.assign(existing,data);editingTransactionId=null;}
+    else profile.transactions.push(Object.assign({id:typeof uid==='function'?uid():String(Date.now())},data));
+    persistProfile(); if(typeof refreshHomeTotals==='function')refreshHomeTotals();
+    window.openPanel('transaction'); if(typeof toast==='function')toast(msg('saved','Saved')); return true;
+  };
+  try{saveTransaction=window.saveTransaction}catch(_){ }
+  const st=document.createElement('style');st.textContent=`.bp-account-actions{display:grid;grid-template-columns:1fr;gap:7px;margin:10px 0}.bp-account-actions .btn{margin:0!important;padding:9px 10px!important}.bp-context-back{margin-bottom:10px}`;document.head.appendChild(st);
+})();
+
 </script></body></html>
