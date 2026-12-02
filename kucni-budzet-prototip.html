@@ -1256,8 +1256,7 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
   window.accountBalance=function(a){const base=oldBalance?oldBalance(a):0;return base+Number(a?.balanceAdjustment?.amount||0)};try{accountBalance=window.accountBalance}catch(_){ }
   const oldOpenMonthly=window.openAccountMonthly;
   window.openAccountMonthly=function(id){const r=oldOpenMonthly?.apply(this,arguments);setTimeout(()=>addAccountActions(id),0);return r};
-  if(typeof openAccountMonthly!=='undefined')openAccountMonthly=window.openAccountMonthly;
-  document.addEventListener('click',e=>{const b=e.target.closest?.('#home .bubble');if(!b)return;b.classList.remove('bp-clicked');void b.offsetWidth;b.classList.add('bp-clicked');setTimeout(()=>b.classList.remove('bp-clicked'),450)},true);
+  if(typeof openAccountMonthly!=='undefined')openAccountMonthly=window.openAccountMonthly;;
   const style=document.createElement('style');style.textContent=`
     .cat-actions .bp-delete-cat,.cat-actions .bp-delete-sub{color:var(--red)!important}
     .bp-account-actions{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}
@@ -1317,7 +1316,7 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
   if(typeof openPanel!=='undefined')openPanel=window.openPanel;
   function addIconGuide(){const guide=q('panelBody')?.querySelector('.bp-final-guide');if(!guide||guide.querySelector('.bp-icon-guide'))return;const d=document.createElement('details');d.className='bp-final-guide-item bp-icon-guide';d.innerHTML=`<summary>✏️ 🗑️ 👁️</summary><p>${escX(tr('icons'))}</p>`;guide.appendChild(d)}
   function delayedOrbit(e){const b=e.target.closest?.('#home .bubble');if(!b)return;e.preventDefault();e.stopImmediatePropagation();b.classList.remove('bp-clicked');void b.offsetWidth;b.classList.add('bp-clicked');const action=b.classList.contains('b1')?()=>openPanel('accounts'):b.classList.contains('b2')?()=>openPanel('categories'):b.classList.contains('b3')?()=>openPanel('data'):b.classList.contains('b4')?()=>openPanel('help'):()=>openSettings();setTimeout(()=>{b.classList.remove('bp-clicked');action()},140)}
-  document.addEventListener('click',delayedOrbit,true);
+  // Removed: legacy delayedOrbit handler caused bubble movement and delayed navigation.
   const style=document.createElement('style');style.textContent=`
     #home .bubble{will-change:transform,filter,box-shadow}
     #home .bubble.bp-clicked{animation:bpOrbitPulse .52s cubic-bezier(.2,.8,.2,1)!important;filter:brightness(2)!important;box-shadow:0 0 0 6px rgba(255,212,41,.35),0 0 42px 14px rgba(255,212,41,.95),0 0 70px rgba(79,140,255,.75)!important;z-index:20!important}
@@ -1396,7 +1395,7 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
     if(typeof toast==='function')toast(typeof t==='function'?t('saved'):'Saved');
     return true;
   }
-  window.saveTransaction=saveTransactionFinal;window.saveTransactionRobust=saveTransactionFinal;
+  window.saveTransactionFinal=saveTransactionFinal;window.saveTransaction=saveTransactionFinal;window.saveTransactionRobust=saveTransactionFinal;
   try{saveTransaction=saveTransactionFinal}catch(_){ }
   function bindTransactionButton(){const b=q('panelBody')?.querySelector('button[onclick*="saveTransaction"]');if(b)b.setAttribute('onclick','saveTransactionFinal()');normalizeTransactionForm()}
   function normalizeAccountBack(){
@@ -1414,4 +1413,19 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
 })();
 </script><script>
 (function(){function bpCenterLogo(){var x=document.querySelector('#home .center-app-logo');if(x){x.src='logo.png';x.alt='BalancePath logo';}}document.addEventListener('DOMContentLoaded',bpCenterLogo);setTimeout(bpCenterLogo,50);setTimeout(bpCenterLogo,500);})();
+</script><script>
+(function(){
+  const labels={en:'← Back',sr:'← Nazad',de:'← Zurück',ru:'← Назад',es:'← Volver',fr:'← Retour'};
+  function lang(){try{return currentLang||'en'}catch(_){return 'en'}}
+  function finalUiCleanup(){
+    document.querySelectorAll('.back,button').forEach(el=>{
+      const text=(el.textContent||'').trim();
+      if(/back\s*to\s*sign\s*in|nazad\s*na\s*prijav|back\s*to\s*login|zurück zur anmeldung|retour à la connexion|назад к входу|volver al inicio de sesión/i.test(text))el.textContent=labels[lang()]||labels.en;
+    });
+    const logo=document.querySelector('#home .center-app-logo');
+    if(logo&&logo.getAttribute('src')!=='logo.png')logo.setAttribute('src','logo.png');
+  }
+  finalUiCleanup();
+  new MutationObserver(finalUiCleanup).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['src']});
+})();
 </script></body></html>
