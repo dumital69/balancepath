@@ -1366,4 +1366,52 @@ window.openTransactionHistory=function(filter){const ys=[...new Set([...(profile
   `;document.head.appendChild(style);
   for(const node of document.querySelectorAll('script')){if(node.textContent.includes('delayedOrbit')&&node.textContent.includes('},300)'))node.textContent=node.textContent.replace('},300)', '},140)')}
 })();
+</script><script>
+/* v31 final cleanup: one reliable transaction submit path, fixed orbit geometry,
+   and consistent account-detail back labels. */
+(function(){
+  const q=id=>document.getElementById(id);
+  const lang=()=>{try{return currentLang||'en'}catch(_){return 'en'}};
+  const back={en:'← Back',sr:'← Nazad',de:'← Zurück',ru:'← Назад',es:'← Volver',fr:'← Retour'};
+  function normalizeTransactionForm(){
+    const a=q('txAccount');if(a&&a.options.length){if(!a.value)a.selectedIndex=0;if(typeof syncTxCurrency==='function')syncTxCurrency()}
+    const c=q('txCategory');if(c&&c.options.length&&!c.value)c.selectedIndex=0;
+    if(typeof renderTxSubcats==='function')renderTxSubcats();
+    const cur=q('txCurrency');if(cur&&cur.options.length&&!cur.value)cur.selectedIndex=0;
+    const d=q('txDate');if(d&&!d.value)d.value=typeof localDateKey==='function'?localDateKey():new Date().toISOString().slice(0,10);
+  }
+  function saveTransactionFinal(){
+    if(typeof ensureExtended==='function')ensureExtended();
+    const a=q('txAccount'),k=q('txKind'),c=q('txCategory'),cur=q('txCurrency'),amt=q('txAmount');
+    if(a&&a.options.length&&!a.value)a.selectedIndex=0;
+    if(c&&c.options.length&&!c.value)c.selectedIndex=0;
+    const accountId=a?.value||'',kind=k?.value||'expense',parent=c?.value||'',currency=cur?.value||'',amount=Number(String(amt?.value??'').replace(',','.'));
+    if(!accountId){if(typeof toast==='function')toast(lang()==='sr'?'Izaberite nalog.':'Please select an account.');return false}
+    if(!(amount>0)){if(typeof toast==='function')toast(lang()==='sr'?'Unesite iznos veći od nule.':'Enter an amount greater than zero.');return false}
+    if(!parent){if(typeof toast==='function')toast(lang()==='sr'?'Izaberite kategoriju.':'Please select a category.');return false}
+    if(!currency){if(typeof toast==='function')toast(lang()==='sr'?'Izaberite valutu.':'Please select a currency.');return false}
+    profile.transactions=profile.transactions||[];profile.transactions.push({id:typeof uid==='function'?uid():String(Date.now()),kind,accountId,amount:+amount.toFixed(2),currency,category:parent,subcategory:q('txSubcategory')?.value||'',description:q('txDescription')?.value.trim()||'',date:q('txDate')?.value||(typeof localDateKey==='function'?localDateKey():new Date().toISOString().slice(0,10))});
+    persistProfile();
+    if(typeof openPanel==='function')openPanel('transaction');
+    if(typeof toast==='function')toast(typeof t==='function'?t('saved'):'Saved');
+    return true;
+  }
+  window.saveTransaction=saveTransactionFinal;window.saveTransactionRobust=saveTransactionFinal;
+  try{saveTransaction=saveTransactionFinal}catch(_){ }
+  function bindTransactionButton(){const b=q('panelBody')?.querySelector('button[onclick*="saveTransaction"]');if(b)b.setAttribute('onclick','saveTransactionFinal()');normalizeTransactionForm()}
+  function normalizeAccountBack(){
+    const title=q('panelTitle')?.textContent||'',body=q('panelBody');if(!body||!/(account|nalog|konto|сч|cuenta|compte)/i.test(title))return;
+    body.querySelectorAll('.back').forEach(b=>{if(/sign\s*in|prijav|login|connexion|anmelden|вход/i.test(b.textContent||''))b.textContent=back[lang()]||back.en})
+  }
+  const oldPanel=window.openPanel;
+  window.openPanel=function(type){const r=oldPanel?.apply(this,arguments);setTimeout(()=>{if(type==='transaction')bindTransactionButton();if(type==='accounts')normalizeAccountBack()},20);return r};
+  if(typeof openPanel!=='undefined')openPanel=window.openPanel;
+  const style=document.createElement('style');style.id='bp-v31-final-style';style.textContent=`
+    #home .bubble.bp-clicked{animation:none!important;filter:brightness(1.12)!important;box-shadow:0 0 0 2px rgba(255,212,41,.55),0 8px 25px rgba(0,0,0,.3)!important}
+    #home .b1.bp-clicked{transform:translateX(-50%)!important}
+    #home .b2.bp-clicked,#home .b3.bp-clicked,#home .b4.bp-clicked,#home .b5.bp-clicked{transform:none!important}
+  `;document.head.appendChild(style);
+})();
+</script><script>
+(function(){function bpCenterLogo(){var x=document.querySelector('#home .center-app-logo');if(x){x.src='logo.png';x.alt='BalancePath logo';}}document.addEventListener('DOMContentLoaded',bpCenterLogo);setTimeout(bpCenterLogo,50);setTimeout(bpCenterLogo,500);})();
 </script></body></html>
